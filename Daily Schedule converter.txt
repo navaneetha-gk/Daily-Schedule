@@ -1,0 +1,232 @@
+function createDailySchedule() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Schedule");
+  const data = sheet.getDataRange().getValues(); // Fetch all data from the sheet
+  const range = sheet.getDataRange(); // Get the full range of data
+  const mergedRanges = range.getMergedRanges(); // Get all merged ranges
+
+  // The ID of the spreadsheet you want to access for entering data
+  const spreadsheetId = "1nh4kE3602g4YnQ-XYBQuLmB7f2i-R8R8IY339vK02OE";
+  Logger.log("Yayy it runs")
+
+
+  const day0 = new Date("2024-04-04T00:00:00");
+  const day1 = new Date("2024-04-05T00:00:00");
+  const day2 = new Date("2024-04-06T00:00:00");
+  const day3 = new Date("2024-04-07T00:00:00");
+
+  const timeHeaders = data[1].slice(1); // Extract time slots from the second row, excluding the first column
+  const dailySchedule = [];
+
+  // Map merged cells to their actual values and column range
+  const mergedValues = new Map();
+  mergedRanges.forEach(range => {
+    const value = range.getCell(1, 1).getValue(); // Get the value from the top-left cell of the merged range
+    const rangeRows = range.getHeight();
+    const rangeCols = range.getWidth(); // Number of columns merged
+    const startRow = range.getRow() - 1;
+    const startCol = range.getColumn() - 1;
+        mergedValues.set(`${startRow},${startCol}`, { value: value, colRange: rangeCols });
+  });
+
+  // Process each row (starting from the third row, as the second row is time headers)
+  for (let i = 2; i < data.length; i++) {
+    const row = data[i];
+    const roomNumber = row[0] || (mergedValues.get(`${i},0`)?.value); // Check for merged cells in the first column
+
+    for (let j = 1; j < row.length; j++) {
+      const mergedInfo = mergedValues.get(`${i},${j}`);
+      const eventName = row[j] || mergedInfo?.value; // Check for merged cells in other columns
+      const colRange = mergedInfo?.colRange || 1; // Default to 1 if not merged
+
+      if (eventName) {
+        const startTime = timeHeaders[j - 1];
+        const endTime = timeHeaders[j - 1 + colRange] || ""; // Use colRange to find endTime
+
+        // Ensure startTime is valid before adding to the schedule
+        if (startTime instanceof Date) {
+          let arr=eventName.split("-");
+          dailySchedule.push({
+            eventName: arr[0],
+            club:arr[1],
+            roomNumber: roomNumber,
+            startTime: formatDateTime(startTime),
+            endTime: endTime instanceof Date ? formatDateTime(endTime) : ""
+          });
+        }
+      }
+    }
+  }
+
+  // Sort the schedule by start time
+  dailySchedule.sort((a, b) => {
+    const timeA = new Date(a.startTime).getTime();
+    const timeB = new Date(b.startTime).getTime();
+    return timeA - timeB;
+  });
+
+  // Create a new sheet for the daily schedule
+  // const outputSheet = SpreadsheetApp.getActiveSpreadsheet().insertSheet("Daily Schedule-Testing");
+  // outputSheet.clear();
+
+  const spreadsheet = SpreadsheetApp.openById(spreadsheetId);
+
+  // Get the sheets
+  const outputSheet0 = spreadsheet.getSheetByName("Day0");
+  outputSheet0.clear();
+
+  const outputSheet1 = spreadsheet.getSheetByName("Day1");
+  outputSheet1.clear();
+  const outputSheet2 = spreadsheet.getSheetByName("Day2");
+  outputSheet2.clear();
+  const outputSheet3 = spreadsheet.getSheetByName("Day3");
+  outputSheet3.clear();
+
+
+
+
+  // Write headers
+  // outputSheet.appendRow(["Event Name", "Room Number", "Start Time", "End Time"]);
+
+  outputSheet0.appendRow(["Event Name","Club Name", "Room Number", "Start Time", "End Time"]);
+  outputSheet0.getRange('A1:E1').setFontStyle('italic').setFontWeight('bold').setFontColor('white').setBackground('#4285f4');
+  outputSheet1.appendRow(["Event Name","Club Name", "Room Number", "Start Time", "End Time"]);
+  outputSheet1.getRange('A1:E1').setFontStyle('italic').setFontWeight('bold').setFontColor('white').setBackground('#4285f4');
+  outputSheet2.appendRow(["Event Name","Club Name", "Room Number", "Start Time", "End Time"]);
+  outputSheet2.getRange('A1:E1').setFontStyle('italic').setFontWeight('bold').setFontColor('white').setBackground('#4285f4');
+  outputSheet3.appendRow(["Event Name","Club Name", "Room Number", "Start Time", "End Time"]);
+  outputSheet3.getRange('A1:E1').setFontStyle('italic').setFontWeight('bold').setFontColor('white').setBackground('#4285f4');
+
+  // Write sorted schedule to the new sheet
+  dailySchedule.forEach(event => {
+    const eventDate = new Date(event.startTime.replace(" ", "T"));
+    event.eventName=event.eventName.split("-")[0]
+    const endDate = new Date(event.endTime.replace(" ", "T"));
+
+    if (eventDate < day1  && eventDate >= day0  ) {  
+
+      if (endDate<=day1)
+      {
+        outputSheet0.appendRow([event.eventName,event.club, event.roomNumber, event.startTime, event.endTime]);
+
+      }
+      else if (endDate>=day1 && endDate<=day2 ){
+
+        outputSheet0.appendRow([event.eventName,event.club, event.roomNumber, event.startTime, formatDateTime(day1)]);
+        outputSheet1.appendRow([event.eventName,event.club, event.roomNumber,formatDateTime(day1), event.endTime]);
+       
+
+
+      }
+      else if (endDate>=day2 && endDate<=day3 ){
+
+        outputSheet0.appendRow([event.eventName,event.club,event.roomNumber, event.startTime, formatDateTime(day1)]);
+        outputSheet1.appendRow([event.eventName,event.club, event.roomNumber, formatDateTime(day1), formatDateTime(day2)]);
+        outputSheet2.appendRow([event.eventName,event.club,event.roomNumber, formatDateTime(day2), event.endTime]);
+      
+
+      }
+      else if (endDate>=day3  ){
+
+        outputSheet0.appendRow([event.eventName,event.club, event.roomNumber, event.startTime, formatDateTime(day1)]);
+        outputSheet1.appendRow([event.eventName,event.club,event.roomNumber, formatDateTime(day1), formatDateTime(day2)]);
+        outputSheet2.appendRow([event.eventName,event.club,event.roomNumber, formatDateTime(day2), formatDateTime(day3)]);
+        outputSheet2.appendRow([event.eventName,event.club,event.roomNumber, formatDateTime(day3), event.endTime]);
+
+      }
+
+
+
+
+    
+}
+
+  else if (eventDate < day2  && eventDate >= day1){
+    
+   // outputSheet1.appendRow([event.eventName, event.roomNumber, event.startTime, event.endTime]);
+
+     if (endDate<=day2)
+      {
+        outputSheet1.appendRow([event.eventName,event.club, event.roomNumber, event.startTime, event.endTime]);
+
+      }
+      else if (endDate>=day2 && endDate<=day3 ){
+
+        outputSheet1.appendRow([event.eventName,event.club, event.roomNumber, event.startTime, formatDateTime(day2)]);
+        outputSheet2.appendRow([event.eventName,event.club, event.roomNumber, formatDateTime(day2), event.endTime]);
+       
+
+
+      }
+      else if (endDate>=day3){
+
+        outputSheet1.appendRow([event.eventName,event.club, event.roomNumber, event.startTime, formatDateTime(day2)]);
+        outputSheet2.appendRow([event.eventName,event.club,event.roomNumber, formatDateTime(day2), formatDateTime(day3)]);
+        outputSheet3.appendRow([event.eventName,event.club, event.roomNumber, formatDateTime(day3), event.endTime]);
+      }
+
+}
+ else if (eventDate <day3  && eventDate >= day2){
+    
+   // outputSheet2.appendRow([event.eventName, event.roomNumber, event.startTime, event.endTime]);
+   
+     if (endDate<=day3)
+      {
+        outputSheet2.appendRow([event.eventName,event.club, event.roomNumber, event.startTime, event.endTime]);
+
+      }
+      else if (endDate>=day3 ){
+
+        outputSheet2.appendRow([event.eventName,event.club, event.roomNumber, event.startTime, formatDateTime(day3)]);
+        outputSheet3.appendRow([event.eventName,event.club,event.roomNumber, formatDateTime(day3), event.endTime]);
+       
+
+
+      }
+
+}
+ else if ( eventDate >= day3 ){
+    
+    outputSheet3.appendRow([event.eventName,event.club,event.roomNumber, event.startTime, event.endTime]);
+}
+else {
+  Logger.log([event.eventName,event.club, event.roomNumber, event.startTime, event.endTime])
+}
+
+});
+
+var numRows = outputSheet0.getLastRow() ;
+outputSheet0.getRange(1,4,numRows,2).setNumberFormat("hh:mm"); // Apply the "Time" format (e.g., 14:30)
+
+numRows = outputSheet1.getLastRow();
+const range1 = outputSheet1.getRange(1,4,numRows,2);
+range1.setNumberFormat("hh:mm");
+
+numRows = outputSheet2.getLastRow();
+const range2 = outputSheet2.getRange(1,4,numRows,2);
+range2.setNumberFormat("hh:mm");
+
+numRows = outputSheet3.getLastRow();
+const range3 = outputSheet3.getRange(1,4,numRows,2);
+range3.setNumberFormat("hh:mm");
+
+
+
+}
+
+// Helper function to format Date objects into "YYYY-MM-DD HH:mm" strings
+// Helper function to format Date objects into "HH:mm" strings
+// function formatDateTime(date) {
+//   const hours = date.getHours().toString().padStart(2, "0");
+//   const minutes = date.getMinutes().toString().padStart(2, "0");
+//   return `${hours}:${minutes}`;
+// }
+
+function formatDateTime(date) {
+  const pad = (num) => String(num).padStart(2, '0'); // Helper function to add leading zeros
+  const year = date.getFullYear();
+  const month = pad(date.getMonth() + 1); // Months are zero-indexed
+  const day = pad(date.getDate());
+  const hours = pad(date.getHours());
+  const minutes = pad(date.getMinutes());
+  return `${year}-${month}-${day} ${hours}:${minutes}`;
+}
